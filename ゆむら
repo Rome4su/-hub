@@ -1,0 +1,112 @@
+local RedzLib = loadstring(game:HttpGet("https://raw.githubusercontent.com/REDZ3V/RedzLibV2/main/Source.lua"))()
+
+-- ウィンドウ作成（移動・折りたたみ可能）
+local Window = RedzLib:MakeWindow({
+  Name = "ゆむらはるかHub",
+  SubTitle = "Mobile Optimized",
+  SaveConfig = true,
+  ConfigFolder = "YumuraHub"
+})
+
+-- 変数
+local Toggles = { Rope = false, Burn = false, KillAura = false }
+local TargetName = ""
+local ThrowPower = 500
+local GrabbedPart = nil
+
+-- タブ作成
+local MainTab = Window:MakeTab("メイン", "home")
+local PlayerTab = Window:MakeTab("プレイヤー操作", "user")
+
+-- 【メイン機能：紐・投げ】
+MainTab:AddToggle({
+  Name = "紐の長さを無限にする",
+  Default = false,
+  Callback = function(Value) Toggles.Rope = Value end
+})
+
+MainTab:AddSlider({
+  Name = "投げる威力",
+  Min = 100,
+  Max = 3000,
+  Default = 500,
+  Callback = function(Value) ThrowPower = Value end
+})
+
+MainTab:AddButton({
+  Name = "掴む / 投げる (Qキー代用)",
+  Callback = function()
+    if GrabbedPart then
+      -- 投げる
+      GrabbedPart.Velocity = game.Players.LocalPlayer:GetMouse().Hit.lookVector * ThrowPower
+      GrabbedPart = nil
+    else
+      -- 掴む (自分以外を優先)
+      local mouse = game.Players.LocalPlayer:GetMouse()
+      local target = mouse.Target
+      if target and target.Parent then
+        if target.Parent:FindFirstChild("HumanoidRootPart") then
+          GrabbedPart = target.Parent.HumanoidRootPart
+        else
+          GrabbedPart = target
+        end
+      end
+    end
+  end
+})
+
+-- 【プレイヤー操作：自分以外を確実に攻撃】
+PlayerTab:AddTextBox({
+  Name = "ターゲット名の一部",
+  Default = "",
+  PlaceholderText = "名前を入力...",
+  Callback = function(Value) TargetName = Value:lower() end
+})
+
+PlayerTab:AddToggle({
+  Name = "対象を燃やす (焚き火)",
+  Default = false,
+  Callback = function(Value)
+    Toggles.Burn = Value
+    task.spawn(function()
+      while Toggles.Burn do
+        for _, p in pairs(game.Players:GetPlayers()) do
+          if p ~= game.Players.LocalPlayer and p.Name:lower():find(TargetName) then
+            if p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+              local hrp = p.Character.HumanoidRootPart
+              local f = Instance.new("Part", workspace)
+              f.Size, f.Transparency, f.Anchored, f.CanCollide = Vector3.new(2,1,2), 1, true, false
+              f.Position = hrp.Position - Vector3.new(0, 3, 0)
+              local fire = Instance.new("Fire", f)
+              fire.Size = 15
+              game.Debris:AddItem(f, 0.5)
+            end
+          end
+        end
+        task.wait(0.5)
+      end
+    end)
+  end
+})
+
+PlayerTab:AddButton({
+  Name = "対象を即死飛ばし",
+  Callback = function()
+    for _, p in pairs(game.Players:GetPlayers()) do
+      if p ~= game.Players.LocalPlayer and p.Name:lower():find(TargetName) then
+        local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+        if hrp then
+          -- サーバーとの同期ラグを利用して吹き飛ばす
+          for i = 1, 10 do
+            hrp.CFrame = hrp.CFrame * CFrame.new(0, 2, 0)
+            hrp.Velocity = Vector3.new(0, -10000, 0)
+            task.wait()
+          end
+        end
+      end
+    end
+  end
+})
+
+-- UIが消えた場合や物理演算の競合を防ぐ初期化
+RedzLib:SetTheme("Dark")
